@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Administration - ProxiGo</title>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -90,12 +91,9 @@
             display: none;
         }
 
-        #message {
-            margin-top: 15px;
-        }
-
+        #message,
         #messageGeolocalisation {
-            margin-top: 12px;
+            margin-top: 15px;
             line-height: 1.5;
         }
 
@@ -106,6 +104,38 @@
 
         #geolocaliserExistantes {
             margin-bottom: 10px;
+        }
+
+        .horaires-admin {
+            margin: 18px 0;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 10px;
+        }
+
+        .horaire-ligne {
+            display: grid;
+            grid-template-columns: 100px 1fr;
+            gap: 10px;
+            align-items: center;
+            margin: 8px 0;
+        }
+
+        .horaire-ligne input {
+            margin: 0;
+        }
+
+        .aide-horaires {
+            color: #64748b;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 500px) {
+            .horaire-ligne {
+                grid-template-columns: 1fr;
+                gap: 3px;
+            }
         }
     </style>
 </head>
@@ -180,6 +210,16 @@
     const message = document.getElementById("message");
     const listeAttente = document.getElementById("listeAttente");
 
+    const jours = [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi",
+        "Samedi",
+        "Dimanche"
+    ];
+
     // ===================================
     // SESSION ET ADMINISTRATION
     // ===================================
@@ -244,6 +284,62 @@
         });
 
     // ===================================
+    // CRÉATION DES CHAMPS HORAIRES
+    // ===================================
+
+    function creerChampsHoraires(horairesExistants = {}) {
+        const conteneur = document.createElement("div");
+        conteneur.className = "horaires-admin";
+
+        const titre = document.createElement("h4");
+        titre.textContent = "🕒 Horaires d'ouverture";
+
+        const aide = document.createElement("p");
+        aide.className = "aide-horaires";
+        aide.textContent =
+            "Exemple : 09:00-12:00, 14:00-18:00. " +
+            "Tu peux mettre plusieurs créneaux. " +
+            "Laisse vide pour indiquer Fermé.";
+
+        conteneur.append(titre, aide);
+
+        jours.forEach(jour => {
+            const ligne = document.createElement("div");
+            ligne.className = "horaire-ligne";
+
+            const label = document.createElement("label");
+            label.textContent = jour;
+
+            const input = document.createElement("input");
+            input.type = "text";
+            input.placeholder = "Fermé ou 09:00-12:00, 14:00-18:00";
+            input.dataset.jour = jour;
+
+            const valeur = horairesExistants[jour];
+
+            if (valeur && valeur !== "Fermé") {
+                input.value = valeur;
+            }
+
+            ligne.append(label, input);
+            conteneur.appendChild(ligne);
+        });
+
+        return conteneur;
+    }
+
+    function recupererHoraires(conteneur) {
+        const horaires = {};
+
+        conteneur.querySelectorAll("input").forEach(input => {
+            horaires[input.dataset.jour] =
+                input.value.trim() || "Fermé";
+        });
+
+        return horaires;
+    }
+
+    // ===================================
     // ACTIVITÉS EN ATTENTE
     // ===================================
 
@@ -299,12 +395,26 @@
                     ? "Gratuit"
                     : activite.price + " €";
 
+            const horairesAdmin = creerChampsHoraires(
+                activite.opening_hours || {}
+            );
+
             const accepter = document.createElement("button");
             accepter.className = "approve";
             accepter.textContent = "Accepter";
 
-            accepter.addEventListener("click", () => {
-                modifierActivite(activite.id, true);
+            accepter.addEventListener("click", async () => {
+                accepter.disabled = true;
+
+                const horaires = recupererHoraires(horairesAdmin);
+
+                await modifierActivite(
+                    activite.id,
+                    true,
+                    horaires
+                );
+
+                accepter.disabled = false;
             });
 
             const refuser = document.createElement("button");
@@ -324,6 +434,7 @@
                 adresse,
                 description,
                 prix,
+                horairesAdmin,
                 accepter,
                 refuser
             );
@@ -340,9 +451,7 @@
     let fileGeocodage = Promise.resolve();
 
     function rechercherCoordonnees(adresse, ville) {
-
         const operation = async () => {
-
             const attente = Math.max(
                 0,
                 1100 - (Date.now() - derniereRecherche)
@@ -386,7 +495,6 @@
         };
 
         const resultat = fileGeocodage.then(operation);
-
         fileGeocodage = resultat.catch(() => {});
 
         return resultat;
@@ -396,8 +504,7 @@
     // ACCEPTER UNE ACTIVITÉ
     // ===================================
 
-    async function modifierActivite(id, publiee) {
-
+    async function modifierActivite(id, publiee, horaires = null) {
         const { data: activite, error: erreurLecture } = await client
             .from("activities")
             .select("*")
@@ -415,9 +522,7 @@
             publiee &&
             (activite.latitude == null || activite.longitude == null)
         ) {
-
             if (!activite.address || !activite.address.trim()) {
-
                 const publierSansCarte = confirm(
                     "Cette activité n'a pas d'adresse.\n\n" +
                     "La publier quand même ?"
@@ -426,7 +531,6 @@
                 if (!publierSansCarte) return;
 
             } else {
-
                 try {
                     const resultat = await rechercherCoordonnees(
                         activite.address,
@@ -456,12 +560,18 @@
             }
         }
 
+        const modifications = {
+            ...coordonnees,
+            published: publiee
+        };
+
+        if (horaires) {
+            modifications.opening_hours = horaires;
+        }
+
         const { error } = await client
             .from("activities")
-            .update({
-                ...coordonnees,
-                published: publiee
-            })
+            .update(modifications)
             .eq("id", id);
 
         if (error) {
@@ -470,6 +580,7 @@
             return;
         }
 
+        alert("Activité publiée avec succès !");
         chargerActivitesEnAttente();
     }
 
@@ -478,7 +589,6 @@
     // ===================================
 
     async function supprimerActivite(id) {
-
         const { error } = await client
             .from("activities")
             .delete()
@@ -530,7 +640,8 @@
                 );
 
                 if (aGeolocaliser.length === 0) {
-                    messageGeo.textContent = `Toutes les activités publiées (${data.length}) ont déjà des coordonnées GPS !`;
+                    messageGeo.textContent =
+                        `Toutes les activités publiées (${data.length}) ont déjà des coordonnées GPS !`;
                     return;
                 }
 
@@ -538,14 +649,10 @@
                 let echecs = 0;
 
                 for (const activite of aGeolocaliser) {
-
                     messageGeo.textContent =
                         `Recherche : ${activite.title}...`;
 
-                    if (
-                        !activite.address ||
-                        !activite.address.trim()
-                    ) {
+                    if (!activite.address || !activite.address.trim()) {
                         echecs++;
                         continue;
                     }
@@ -584,7 +691,6 @@
                     `${echecs} échec(s).`;
 
             } catch (erreur) {
-
                 console.error(erreur);
 
                 messageGeo.textContent =
@@ -601,7 +707,6 @@
 
     document.getElementById("deconnexion")
         .addEventListener("click", async () => {
-
             await client.auth.signOut();
 
             dashboard.style.display = "none";
