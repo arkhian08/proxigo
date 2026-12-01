@@ -1,3 +1,4 @@
+
 // ===================================
 // CONFIGURATION SUPABASE
 // ===================================
@@ -5,7 +6,10 @@
 const SUPABASE_URL = "https://glmzqsdccyrnmudwqiqu.supabase.co";
 const SUPABASE_KEY = "sb_publishable_pFZCAikFqvEynZDTwvgIwA_xK7ZpRGZ";
 
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
 
 // ===================================
 // ÉLÉMENTS HTML
@@ -23,7 +27,6 @@ let categorieActive = "all";
 // OUTILS
 // ===================================
 
-// Empêche d'injecter du HTML dans les popups de la carte
 function echapperHTML(texte) {
     const div = document.createElement("div");
     div.textContent = texte ?? "";
@@ -85,7 +88,8 @@ function afficherActivites() {
 
         const correspondRecherche = contenu.includes(texte);
         const correspondCategorie =
-            categorieActive === "all" || activite.category === categorieActive;
+            categorieActive === "all" ||
+            activite.category === categorieActive;
 
         return correspondRecherche && correspondCategorie;
     });
@@ -116,7 +120,8 @@ function afficherActivites() {
         ville.textContent = `${activite.category} · ${activite.city}`;
 
         const description = document.createElement("p");
-        description.textContent = activite.description || "Aucune description.";
+        description.textContent =
+            activite.description || "Aucune description.";
 
         const prix = document.createElement("p");
         prix.textContent = texteprix(activite.price);
@@ -152,7 +157,8 @@ function afficherDetail(activite) {
     titre.textContent = activite.title;
 
     const description = document.createElement("p");
-    description.textContent = activite.description || "Aucune description.";
+    description.textContent =
+        activite.description || "Aucune description.";
 
     const ville = document.createElement("p");
     ville.textContent = `Ville : ${activite.city}`;
@@ -161,22 +167,74 @@ function afficherDetail(activite) {
     prix.textContent = `Prix : ${texteprix(activite.price)}`;
 
     const age = document.createElement("p");
-    age.textContent = `Âge : ${texteAge(activite.min_age, activite.max_age)}`;
+    age.textContent =
+        `Âge : ${texteAge(activite.min_age, activite.max_age)}`;
 
     const adresse = document.createElement("p");
-    adresse.textContent = `📍 Adresse : ${activite.address || "Non renseignée"}`;
+    adresse.textContent =
+        `📍 Adresse : ${activite.address || "Non renseignée"}`;
 
-    const horaires = document.createElement("p");
-    horaires.textContent = `🕒 Horaires : ${activite.schedule || "Non renseignés"}`;
+    // Horaires des séances ou des cours, si renseignés
+    const horairesActivite = document.createElement("p");
+
+    horairesActivite.textContent = activite.schedule
+        ? `Informations sur les séances : ${activite.schedule}`
+        : "";
+
+    // Horaires d'ouverture par jour
+    const horairesSection = document.createElement("div");
+
+    const titreHoraires = document.createElement("h3");
+    titreHoraires.textContent = "🕒 Horaires d'ouverture";
+
+    horairesSection.appendChild(titreHoraires);
+
+    const jours = [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi",
+        "Samedi",
+        "Dimanche"
+    ];
+
+    const listeHoraires = document.createElement("ul");
+
+    jours.forEach(jour => {
+        const ligne = document.createElement("li");
+
+        const horaire =
+            activite.opening_hours?.[jour] || "Fermé";
+
+        ligne.textContent = `${jour} : ${horaire}`;
+
+        listeHoraires.appendChild(ligne);
+    });
+
+    horairesSection.appendChild(listeHoraires);
 
     const retour = document.createElement("button");
     retour.textContent = "← Retour aux activités";
     retour.addEventListener("click", afficherActivites);
 
-    detail.append(titre, description, ville, prix, age, adresse, horaires, retour);
+    detail.append(
+        titre,
+        description,
+        ville,
+        prix,
+        age,
+        adresse,
+        horairesActivite,
+        horairesSection,
+        retour
+    );
+
     liste.appendChild(detail);
 
-    document.getElementById("activites").scrollIntoView({ behavior: "smooth" });
+    document.getElementById("activites").scrollIntoView({
+        behavior: "smooth"
+    });
 }
 
 // ===================================
@@ -187,7 +245,10 @@ recherche.addEventListener("input", afficherActivites);
 
 boutonRecherche.addEventListener("click", () => {
     afficherActivites();
-    document.getElementById("activites").scrollIntoView({ behavior: "smooth" });
+
+    document.getElementById("activites").scrollIntoView({
+        behavior: "smooth"
+    });
 });
 
 // ===================================
@@ -250,7 +311,8 @@ formulaire.addEventListener("submit", async (event) => {
 
     if (error) {
         console.error(error);
-        messageFormulaire.textContent = "Erreur lors de l'envoi. Réessaie.";
+        messageFormulaire.textContent =
+            "Erreur lors de l'envoi. Réessaie.";
         return;
     }
 
@@ -267,7 +329,8 @@ formulaire.addEventListener("submit", async (event) => {
 const map = L.map("map").setView([47.36, -1.18], 11);
 
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+    attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
     maxZoom: 19
 }).addTo(map);
 
@@ -283,9 +346,14 @@ function distanceKm(lat1, lon1, lat2, lon2) {
 
     const a =
         Math.sin(dLat / 2) ** 2 +
-        Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
+        Math.cos(rad(lat1)) *
+        Math.cos(rad(lat2)) *
+        Math.sin(dLon / 2) ** 2;
 
-    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return 2 * R * Math.atan2(
+        Math.sqrt(a),
+        Math.sqrt(1 - a)
+    );
 }
 
 function activitesAvecPosition() {
@@ -297,8 +365,11 @@ function activitesAvecPosition() {
     );
 }
 
-// Affiche les activités sur la carte (avec la distance si on connaît la position)
-function afficherMarqueursActivites(latUtilisateur = null, lonUtilisateur = null) {
+// Affiche les activités sur la carte
+function afficherMarqueursActivites(
+    latUtilisateur = null,
+    lonUtilisateur = null
+) {
     marqueursActivites.forEach(m => map.removeLayer(m));
     marqueursActivites = [];
 
@@ -307,9 +378,17 @@ function afficherMarqueursActivites(latUtilisateur = null, lonUtilisateur = null
         const lon = Number(activite.longitude);
 
         let texteDistance = "";
+
         if (latUtilisateur != null) {
-            const distance = distanceKm(latUtilisateur, lonUtilisateur, lat, lon);
-            texteDistance = `<br>À ${distance.toFixed(1)} km de vous`;
+            const distance = distanceKm(
+                latUtilisateur,
+                lonUtilisateur,
+                lat,
+                lon
+            );
+
+            texteDistance =
+                `<br>À ${distance.toFixed(1)} km de vous`;
         }
 
         const marqueur = L.marker([lat, lon]).addTo(map);
@@ -324,11 +403,16 @@ function afficherMarqueursActivites(latUtilisateur = null, lonUtilisateur = null
     });
 }
 
+// ===================================
+// LOCALISATION DE L'UTILISATEUR
+// ===================================
+
 document.getElementById("localiser").addEventListener("click", () => {
     const message = document.getElementById("messageLocalisation");
 
     if (!navigator.geolocation) {
-        message.textContent = "Ton navigateur ne prend pas en charge le GPS.";
+        message.textContent =
+            "Ton navigateur ne prend pas en charge le GPS.";
         return;
     }
 
@@ -339,7 +423,9 @@ document.getElementById("localiser").addEventListener("click", () => {
             const lat = position.coords.latitude;
             const lon = position.coords.longitude;
 
-            if (marqueurUtilisateur) map.removeLayer(marqueurUtilisateur);
+            if (marqueurUtilisateur) {
+                map.removeLayer(marqueurUtilisateur);
+            }
 
             marqueurUtilisateur = L.marker([lat, lon])
                 .addTo(map)
@@ -350,6 +436,7 @@ document.getElementById("localiser").addEventListener("click", () => {
             map.setView([lat, lon], 12);
 
             const nombre = activitesAvecPosition().length;
+
             message.textContent = nombre
                 ? `${nombre} activité(s) affichée(s) sur la carte.`
                 : "Aucune activité n'a encore de coordonnées GPS.";
